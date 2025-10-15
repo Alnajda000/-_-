@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لعبة الرياضيات الاحترافية</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tone@14.8.49/build/Tone.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 1rem;
+        }
+        .game-container {
+            max-width: 90%;
+            width: 500px;
+            background-color: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            border-radius: 1.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .option-button {
+            transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+            border: 2px solid #e2e8f0;
+            background-color: #f8fafc;
+        }
+        .option-button:hover:not(:disabled) {
+            transform: translateY(-4px) scale(1.02);
+            box-shadow: 0 8px 15px rgba(99, 102, 241, 0.2);
+            border-color: #6366f1;
+        }
+        .option-button:disabled {
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+        .option-button.correct {
+            background: linear-gradient(to right, #22c55e, #16a34a);
+            color: white;
+            border-color: #15803d;
+            transform: scale(1.05);
+        }
+        .option-button.incorrect {
+            background: linear-gradient(to right, #ef4444, #dc2626);
+            color: white;
+            border-color: #b91c1c;
+        }
+        .option-button.show-correct {
+            background-color: #dcfce7;
+            border-color: #22c55e;
+            color: #15803d;
+        }
+        .confetti-effect {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 5rem;
+            animation: pop-and-fade 1.5s ease-out forwards;
+            opacity: 0;
+            pointer-events: none;
+        }
+        @keyframes pop-and-fade {
+            0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+            50% { opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(2); opacity: 0; }
+        }
+        .progress-bar-container {
+            background-color: #e5e7eb;
+            border-radius: 9999px;
+            overflow: hidden;
+            height: 12px;
+        }
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(to right, #a78bfa, #8b5cf6);
+            transition: width 0.5s ease-in-out;
+        }
+        .question-placeholder {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse {
+            50% { opacity: .5; }
+        }
+        #question-text.fade-in {
+            animation: fadeIn 0.5s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="p-4">
+    <div id="game" class="game-container p-6 md:p-8 text-center">
+        <div class="flex justify-between items-center mb-6 border-b-2 pb-4 border-gray-200">
+            <h1 class="text-2xl font-bold text-gray-800">تحدي الرياضيات</h1>
+            <div id="score-display" class="text-lg font-bold text-indigo-600 bg-indigo-100 px-4 py-1 rounded-full shadow-inner">
+                النقاط: 0
+            </div>
+        </div>
+
+        <div class="mb-6">
+            <p id="progress-text" class="text-sm text-gray-600 mb-2">السؤال 1 من 10</p>
+            <div class="progress-bar-container shadow-inner">
+                <div id="progress-bar" class="progress-bar" style="width: 10%;"></div>
+            </div>
+        </div>
+
+        <div id="question-area" class="min-h-[150px] flex flex-col justify-center items-center">
+            <p id="question-text" class="text-4xl font-extrabold text-gray-800 mb-8"></p>
+        </div>
+
+        <div id="options-container" class="grid grid-cols-1 gap-4">
+            <button id="option-1" class="option-button p-4 rounded-lg text-xl font-semibold"></button>
+            <button id="option-2" class="option-button p-4 rounded-lg text-xl font-semibold"></button>
+            <button id="option-3" class="option-button p-4 rounded-lg text-xl font-semibold"></button>
+        </div>
+
+        <div id="feedback-area" class="mt-8 min-h-[90px]">
+             <div id="feedback-message" class="text-xl font-bold"></div>
+             <button id="next-question-btn" class="hidden mt-4 bg-indigo-600 text-white px-8 py-3 rounded-lg font-semibold shadow-md hover:bg-indigo-700 transition-transform transform hover:scale-105 active:scale-95">السؤال التالي</button>
+        </div>
+        
+        <div id="confetti-effect" class="confetti-effect hidden">🎉</div>
+    </div>
+
+    <script>
+        const questionTextElement = document.getElementById('question-text');
+        const optionsContainer = document.getElementById('options-container');
+        const feedbackMessage = document.getElementById('feedback-message');
+        const confettiEffect = document.getElementById('confetti-effect');
+        const scoreDisplay = document.getElementById('score-display');
+        const progressText = document.getElementById('progress-text');
+        const progressBar = document.getElementById('progress-bar');
+        const nextQuestionBtn = document.getElementById('next-question-btn');
+        const optionButtons = [
+            document.getElementById('option-1'),
+            document.getElementById('option-2'),
+            document.getElementById('option-3')
+        ];
+
+        let currentCorrectAnswer = null;
+        let score = 0;
+        let questionNumber = 0;
+        const totalQuestionsPerRound = 10;
+
+        const questions = [
+            { questionText: 'ما ناتج 15 + 20؟', correctAnswer: '35', incorrectOptions: ['25', '40'] },
+            { questionText: 'ما ناتج 48 ÷ 4؟', correctAnswer: '12', incorrectOptions: ['14', '10'] },
+            { questionText: 'ما ناتج 12 × 3؟', correctAnswer: '36', incorrectOptions: ['24', '39'] },
+            { questionText: 'ما ناتج 50 - 17؟', correctAnswer: '33', incorrectOptions: ['32', '30'] },
+            { questionText: 'ما ناتج 9 × 7؟', correctAnswer: '63', incorrectOptions: ['56', '72'] },
+            { questionText: 'ما ناتج 81 ÷ 9؟', correctAnswer: '9', incorrectOptions: ['8', '10'] },
+            { questionText: 'ما ناتج 34 + 46؟', correctAnswer: '80', incorrectOptions: ['70', '90'] },
+            { questionText: 'ما ناتج 60 - 23؟', correctAnswer: '37', incorrectOptions: ['35', '40'] },
+            { questionText: 'ما ناتج 8 × 8؟', correctAnswer: '64', incorrectOptions: ['56', '72'] },
+            { questionText: 'ما ناتج 72 ÷ 8؟', correctAnswer: '9', incorrectOptions: ['8', '10'] },
+            { questionText: 'ما ناتج 23 + 19؟', correctAnswer: '42', incorrectOptions: ['41', '40'] },
+            { questionText: 'ما ناتج 45 - 12؟', correctAnswer: '33', incorrectOptions: ['34', '32'] },
+            { questionText: 'ما ناتج 7 × 6؟', correctAnswer: '42', incorrectOptions: ['36', '48'] },
+            { questionText: 'ما ناتج 64 ÷ 8؟', correctAnswer: '8', incorrectOptions: ['7
